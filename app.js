@@ -4,7 +4,8 @@
   /* ---------- Données ---------- */
   const STREAM_STEPS = [
     ["clips", "Clips réalisés"],
-    ["downloaded", "Importé sur le PC"],
+    ["vod", "VOD importée"],
+    ["chat", "Chat téléchargé"],
     ["thumb", "Miniature faite"],
     ["rediff", "Rediff YouTube programmée"],
   ];
@@ -53,7 +54,8 @@
   };
   const normalize = (d) => ({
     updatedAt: Number(d?.updatedAt) || 0,
-    streams: Array.isArray(d?.streams) ? d.streams : [],
+    /* Ancienne case « Importé sur le PC » (downloaded) reprise comme « VOD importée » (vod). */
+    streams: Array.isArray(d?.streams) ? d.streams.map((s) => ("vod" in s ? s : { ...s, vod: !!s.downloaded })) : [],
     clips: Array.isArray(d?.clips) ? d.clips.map(migrateClip) : [],
   });
 
@@ -88,7 +90,7 @@
   /* Les VOD Twitch des non-affiliés expirent 7 jours après le stream. */
   const VOD_DAYS = 7;
   function vodInfo(s) {
-    if (s.clips && s.downloaded) return { cls: "safe", text: "VOD sauvegardée, plus de risque" };
+    if (s.vod && s.chat) return { cls: "safe", text: "VOD et chat sauvegardés, plus de risque" };
     const start = new Date(`${s.date}T${s.time || "00:00"}`).getTime();
     if (isNaN(start)) return null;
     const left = start + VOD_DAYS * 864e5 - Date.now();
@@ -196,7 +198,7 @@
   $("#streamForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!requireUser()) return;
-    data.streams.push({ id: uid(), title: $("#sTitle").value.trim(), date: $("#sDate").value, time: $("#sTime").value, clips: false, downloaded: false, thumb: false, rediff: false });
+    data.streams.push({ id: uid(), title: $("#sTitle").value.trim(), date: $("#sDate").value, time: $("#sTime").value, clips: false, vod: false, chat: false, thumb: false, rediff: false });
     $("#sTitle").value = "";
     await persist(); render(); toast("Stream ajouté"); $("#streamForm").classList.remove("is-open"); updateFab();
   });
