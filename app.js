@@ -184,19 +184,10 @@
       const list = byDay[d];
       const cls = `cal-cell${list ? " on" : ""}${here && t.getDate() === d ? " today" : ""}`;
       cells += list
-        ? `<button type="button" class="${cls}" data-day="${d}" aria-label="${d} ${MONTHS[calM]} : ${plural(list.length, "stream")}">${d}${list.length > 1 ? `<i>${list.length}</i>` : ""}</button>`
+        ? `<span class="${cls}" aria-label="${d} ${MONTHS[calM]} : ${plural(list.length, "stream")}">${d}${list.length > 1 ? `<i>${list.length}</i>` : ""}</span>`
         : `<span class="${cls}">${d}</span>`;
     }
     $("#calGrid").innerHTML = cells;
-
-    /* Liste des streams du mois, du plus ancien au plus récent. */
-    const items = [...inMonth].sort((a, b) => `${a.s.date}T${a.s.time || ""}`.localeCompare(`${b.s.date}T${b.s.time || ""}`));
-    $("#calList").innerHTML = items.length
-      ? items.map((p) => `<article class="cal-item" data-listday="${p.d}">
-          <div class="cal-badge"><b>${p.d}</b><span>${WEEKDAYS_SHORT[new Date(p.y, p.m, p.d).getDay()]}</span></div>
-          <div><h3>${esc(p.s.title)}</h3>${p.s.time ? `<p class="when">À ${esc(p.s.time.replace(":", "h"))}</p>` : ""}</div>
-        </article>`).join("")
-      : `<p class="empty">Pas de stream en ${MONTHS[calM]} ${calY}.</p>`;
 
     /* Vue de l'année : jours de stream par mois. */
     const perMonth = Array(12).fill(0);
@@ -224,17 +215,6 @@
     const b = e.target.closest("[data-month]");
     if (b) { calM = Number(b.dataset.month); renderCalendar(); }
   });
-  /* Toucher un jour allumé fait défiler jusqu'au stream correspondant. */
-  $("#calGrid").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-day]");
-    if (!b) return;
-    const el = document.querySelector(`[data-listday="${b.dataset.day}"]`);
-    if (!el) return;
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
-    el.classList.add("flash");
-    setTimeout(() => el.classList.remove("flash"), 1400);
-  });
-
   document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
     document.querySelectorAll(".tab").forEach((x) => { const on = x === t; x.classList.toggle("is-active", on); x.setAttribute("aria-selected", on); });
     currentTab = t.dataset.tab;

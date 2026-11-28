@@ -381,14 +381,13 @@ button, .chip, .stage, label.inline { -webkit-tap-highlight-color: transparent; 
 .cal-cell.blank { background: transparent; }
 .cal-cell.today { border-color: var(--neon-soft); color: var(--text); }
 .cal-cell.on {
-  font: 700 clamp(.95rem, 3.6vw, 1.15rem) var(--display); color: #fff; cursor: pointer;
+  font: 700 clamp(.95rem, 3.6vw, 1.15rem) var(--display); color: #fff;
   background: radial-gradient(circle at 50% 40%, rgba(255, 47, 168, .55), rgba(255, 47, 168, .2) 70%);
   border-color: var(--neon);
   box-shadow: var(--glow), inset 0 0 12px rgba(255, 47, 168, .35);
   text-shadow: 0 0 6px rgba(255, 255, 255, .6);
   padding: 0;
 }
-.cal-cell.on:active { transform: scale(.94); }
 .cal-cell.on i {
   position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px;
   display: inline-flex; align-items: center; justify-content: center;
@@ -401,22 +400,6 @@ button, .chip, .stage, label.inline { -webkit-tap-highlight-color: transparent; 
 .cal-foot .btn { min-height: 40px; padding: 8px 14px; }
 
 .cal-sub { margin: 26px 2px 12px; font: 700 1.05rem var(--display); color: var(--neon-soft); }
-.cal-item {
-  display: flex; align-items: center; gap: 14px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px;
-  transition: border-color .2s, box-shadow .2s;
-}
-.cal-item h3 { margin: 0; font: 700 1.05rem var(--display); overflow-wrap: anywhere; }
-.cal-item .when { margin: 2px 0 0; }
-.cal-item.flash { border-color: var(--neon); box-shadow: var(--glow); }
-.cal-badge {
-  flex: 0 0 auto; width: 56px; padding: 8px 0; text-align: center;
-  background: rgba(255, 47, 168, .16); border: 1px solid var(--neon); border-radius: 12px; box-shadow: var(--glow);
-  display: grid; gap: 2px;
-}
-.cal-badge b { font: 700 1.4rem/1 var(--display); color: #fff; }
-.cal-badge span { font-size: .75rem; color: var(--neon-soft); }
-
 .year { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 10px 10px; }
 .ybar {
   display: grid; grid-template-rows: 16px 72px auto; gap: 4px; justify-items: center; min-width: 0;
@@ -436,4 +419,3 @@ button, .chip, .stage, label.inline { -webkit-tap-highlight-color: transparent; 
   .year { gap: 2px; padding: 12px 6px 8px; }
   .ybar small { font-size: .56rem; }
 }
-@media (prefers-reduced-motion: reduce) { .cal-cell.on:active { transform: none; } }
