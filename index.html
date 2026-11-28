@@ -19,10 +19,6 @@
 <body>
   <header class="top">
     <h1 class="sign">Piixelie</h1>
-    <nav class="tabs" role="tablist" aria-label="Sections">
-      <button class="tab is-active" role="tab" aria-selected="true" data-tab="streams">Streams</button>
-      <button class="tab" role="tab" aria-selected="false" data-tab="clips">Clips</button>
-    </nav>
     <button class="sync" id="syncBtn" aria-haspopup="dialog">
       <span class="dot" id="syncDot"></span><span id="syncLabel">Connexion</span>
     </button>
@@ -54,25 +50,6 @@
       <div id="streamList" class="list"></div>
     </section>
 
-    <!-- CLIPS -->
-    <section id="tab-clips" class="panel" hidden>
-      <form id="clipForm" class="add">
-        <label class="field grow">Nom de l'extrait
-          <input id="cName" type="text" placeholder="Ex : Mort ridicule dans la lave" required maxlength="120">
-        </label>
-        <label class="field">Stream d'origine
-          <select id="cStream"><option value="">Aucun</option></select>
-        </label>
-        <button class="btn" type="submit">Ajouter le clip</button>
-      </form>
-
-      <div class="bar">
-        <p class="count" id="clipCount"></p>
-      </div>
-      <div id="clipStages" class="stages" role="group" aria-label="Étape de publication"></div>
-      <div id="clipBulk" class="bulk"></div>
-      <div id="clipList" class="list"></div>
-    </section>
   </main>
 
   <!-- Fenêtre de sauvegarde -->

@@ -3,35 +3,9 @@
 
   /* ---------- Données ---------- */
   const STREAM_STEPS = [
-    ["clips", "Clips réalisés"],
-    ["vod", "VOD importée"],
+    ["downloaded", "VOD téléchargé"],
     ["chat", "Chat téléchargé"],
-    ["thumb", "Miniature faite"],
-    ["rediff", "Rediff YouTube programmée"],
   ];
-  /* Process de publication d'un clip, dans l'ordre. */
-  const CLIP_STEPS = [
-    ["draft", "Brouillon Insta créé"],
-    ["insta", "Reel publié sur Insta"],
-    ["downloaded", "Téléchargé (dossier à publier)"],
-    ["yt", "Programmé YouTube Shorts"],
-    ["tiktok", "Programmé TikTok"],
-    ["filed", "Rangé dans « déjà publié »"],
-  ];
-  const CLIP_STAGES = [
-    ["active", "En cours"],
-    ["draft", "Brouillon à créer"],
-    ["insta", "À publier sur Insta"],
-    ["downloaded", "À télécharger"],
-    ["schedule", "À programmer"],
-    ["file", "À ranger"],
-    ["done", "Terminés"],
-  ];
-  /* Étape en cours d'un clip = première case non cochée. */
-  const STAGE_OF_STEP = { draft: "draft", insta: "insta", downloaded: "downloaded", yt: "schedule", tiktok: "schedule", filed: "file" };
-  const nextStep = (c) => CLIP_STEPS.find(([k]) => !c[k]);
-  const stageOf = (c) => { const n = nextStep(c); return n ? STAGE_OF_STEP[n[0]] : "done"; };
-  let clipStage = "active";
 
   const emptyData = () => ({ updatedAt: 0, streams: [], clips: [] });
   let data = emptyData();
@@ -41,22 +15,10 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-  /* Reprise des anciens formats de clips vers le suivi en 6 étapes. */
-  const migrateClip = (c) => {
-    if ("insta" in c) return c.archived ? { ...c, archived: false } : c; /* format actuel */
-    const base = { id: c.id, name: c.name, streamId: c.streamId, createdAt: c.createdAt };
-    if ("published" in c || "draft" in c) { /* format "brouillon / publié" */
-      const p = !!c.published;
-      return { ...base, draft: !!c.draft || p, insta: p, downloaded: p, yt: p, tiktok: p, filed: p };
-    }
-    /* tout premier format : 3 brouillons + 3 publications */
-    return { ...base, draft: !!(c.draftReels || c.reels), insta: !!c.reels, downloaded: !!(c.shorts || c.tiktok), yt: !!c.shorts, tiktok: !!c.tiktok, filed: !!(c.shorts && c.reels && c.tiktok) };
-  };
   const normalize = (d) => ({
     updatedAt: Number(d?.updatedAt) || 0,
-    /* Ancienne case « Importé sur le PC » (downloaded) reprise comme « VOD importée » (vod). */
-    streams: Array.isArray(d?.streams) ? d.streams.map((s) => ("vod" in s ? s : { ...s, vod: !!s.downloaded })) : [],
-    clips: Array.isArray(d?.clips) ? d.clips.map(migrateClip) : [],
+    streams: Array.isArray(d?.streams) ? d.streams : [],
+    clips: Array.isArray(d?.clips) ? d.clips : [], /* conservés tels quels, plus affichés */
   });
 
   const cloudState = { ok: false, label: "" };
@@ -87,10 +49,10 @@
     return `${day} à ${time.replace(":", "h")}`;
   };
 
-  /* Les VOD Twitch des non-affiliés expirent 7 jours après le stream. */
-  const VOD_DAYS = 7;
+  /* Les VOD Twitch des affiliés expirent 14 jours après le stream. */
+  const VOD_DAYS = 14;
   function vodInfo(s) {
-    if (s.vod && s.chat) return { cls: "safe", text: "VOD et chat sauvegardés, plus de risque" };
+    if (s.downloaded) return { cls: "safe", text: "VOD sauvegardée, plus de risque" };
     const start = new Date(`${s.date}T${s.time || "00:00"}`).getTime();
     if (isNaN(start)) return null;
     const left = start + VOD_DAYS * 864e5 - Date.now();
@@ -131,53 +93,7 @@
       : `<p class="empty">${showArch ? "Aucun stream archivé." : todoOnly ? "Rien à finir, tout est prêt." : "Aucun stream pour l'instant. Ajoute le dernier que tu as réalisé."}</p>`;
   }
 
-  function renderClipStages(live) {
-    const counts = Object.fromEntries(CLIP_STAGES.map(([k]) => [k, 0]));
-    live.forEach((c) => { const st = stageOf(c); counts[st]++; if (st !== "done") counts.active++; });
-    $("#clipStages").innerHTML = CLIP_STAGES.map(([k, l]) =>
-      `<button type="button" class="stage" data-stage="${k}" aria-pressed="${clipStage === k}">${l}<b>${counts[k]}</b></button>`).join("");
-  }
-
-  function renderClips() {
-    const live = data.clips;
-    $("#clipBulk").innerHTML = "";
-    renderClipStages(live);
-    let list = live.filter((c) => (clipStage === "active" ? stageOf(c) !== "done" : stageOf(c) === clipStage));
-    $("#clipCount").textContent = `${live.filter((c) => stageOf(c) === "done").length} terminé(s) sur ${live.length}`;
-    /* Actions par lot : plusieurs clips à programmer ou à ranger d'un coup. */
-    if (list.length && clipStage === "schedule") $("#clipBulk").innerHTML = `<button class="btn ghost" data-bulk="schedule">Marquer ces ${list.length} clip(s) programmés sur Shorts et TikTok</button>`;
-    if (list.length && clipStage === "file") $("#clipBulk").innerHTML = `<button class="btn ghost" data-bulk="file">Marquer ces ${list.length} clip(s) rangés dans « déjà publié »</button>`;
-    list = [...list].sort((a, b) => b.createdAt - a.createdAt);
-
-    const streamName = (id) => data.streams.find((s) => s.id === id)?.title;
-    $("#clipList").innerHTML = list.length
-      ? list.map((c) => {
-          const origin = streamName(c.streamId);
-          const n = CLIP_STEPS.filter(([k]) => c[k]).length;
-          const next = nextStep(c);
-          return `<article class="card ${!next ? "complete" : ""}">
-            <div class="head">
-              <div><h3>${esc(c.name)}</h3>${origin ? `<p class="origin">Stream : ${esc(origin)}</p>` : ""}<p class="vod ${next ? "" : "safe"}">${next ? `Ensuite : ${next[1]}` : "Terminé"}</p></div>
-              <div class="tools">
-                <button class="del" data-del="clips" data-id="${c.id}" aria-label="Supprimer ${esc(c.name)}">Supprimer</button>
-              </div>
-            </div>
-            <div class="meter" aria-hidden="true"><i style="width:${(n / CLIP_STEPS.length) * 100}%"></i></div>
-            <div class="chips">${CLIP_STEPS.map(([k, l]) => chip("clips", c.id, k, l, c[k])).join("")}</div>
-          </article>`;
-        }).join("")
-      : `<p class="empty">${data.clips.length ? "Aucun clip à cette étape." : "Aucun clip pour l'instant. Ajoute ton premier extrait."}</p>`;
-  }
-
-  function renderSelect() {
-    const sel = $("#cStream");
-    const cur = sel.value;
-    const streams = data.streams.filter((s) => !s.archived).sort((a, b) => `${b.date}T${b.time}`.localeCompare(`${a.date}T${a.time}`));
-    sel.innerHTML = `<option value="">Aucun</option>` + streams.map((s) => `<option value="${s.id}">${esc(s.title)}</option>`).join("");
-    sel.value = streams.some((s) => s.id === cur) ? cur : "";
-  }
-
-  function render() { renderStreams(); renderClips(); renderSelect(); }
+  function render() { renderStreams(); }
 
   /* ---------- Actions ---------- */
   function toast(msg) {
@@ -198,17 +114,9 @@
   $("#streamForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!requireUser()) return;
-    data.streams.push({ id: uid(), title: $("#sTitle").value.trim(), date: $("#sDate").value, time: $("#sTime").value, clips: false, vod: false, chat: false, thumb: false, rediff: false });
+    data.streams.push({ id: uid(), title: $("#sTitle").value.trim(), date: $("#sDate").value, time: $("#sTime").value, downloaded: false, chat: false });
     $("#sTitle").value = "";
     await persist(); render(); toast("Stream ajouté"); $("#streamForm").classList.remove("is-open"); updateFab();
-  });
-
-  $("#clipForm").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    if (!requireUser()) return;
-    data.clips.push({ id: uid(), name: $("#cName").value.trim(), streamId: $("#cStream").value, createdAt: Date.now(), draft: false, insta: false, downloaded: false, yt: false, tiktok: false, filed: false });
-    $("#cName").value = "";
-    await persist(); render(); toast("Clip ajouté"); $("#clipForm").classList.remove("is-open"); updateFab();
   });
 
   document.addEventListener("change", async (e) => {
@@ -224,28 +132,13 @@
   });
 
   document.addEventListener("click", async (e) => {
-    const st = e.target.closest("[data-stage]");
-    if (st) { clipStage = st.dataset.stage; renderClips(); return; }
-
-    const bk = e.target.closest("[data-bulk]");
-    if (bk) {
-      if (!requireUser()) return;
-      const targets = data.clips.filter((c) => !c.archived && stageOf(c) === bk.dataset.bulk);
-      if (!targets.length || !confirm(`Mettre à jour ${targets.length} clip(s) ?`)) return;
-      targets.forEach((c) => { if (bk.dataset.bulk === "schedule") { c.yt = true; c.tiktok = true; } else c.filed = true; });
-      await persist(); render();
-      toast(`${targets.length} clip(s) mis à jour`);
-      return;
-    }
-
     const a = e.target.closest("[data-archive]");
     if (a) {
       const item = data[a.dataset.archive]?.find((x) => x.id === a.dataset.id);
       if (!item || !requireUser()) return;
       item.archived = !item.archived;
       await persist(); render();
-      const what = a.dataset.archive === "streams" ? "Stream" : "Clip";
-      toast(item.archived ? `${what} archivé` : `${what} désarchivé`);
+      toast(item.archived ? "Stream archivé" : "Stream désarchivé");
       return;
     }
     const b = e.target.closest("[data-del]");
@@ -258,21 +151,13 @@
   $("#streamTodo").addEventListener("change", renderStreams);
   $("#streamArchived").addEventListener("change", renderStreams);
 
-  document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach((x) => { const on = x === t; x.classList.toggle("is-active", on); x.setAttribute("aria-selected", on); });
-    $("#tab-streams").hidden = t.dataset.tab !== "streams";
-    $("#tab-clips").hidden = t.dataset.tab !== "clips";
-    updateFab();
-  }));
-
   /* Téléphone : les formulaires d'ajout sont repliés, le bouton flottant les ouvre. */
-  const activeForm = () => ($("#tab-streams").hidden ? $("#clipForm") : $("#streamForm"));
+  const activeForm = () => $("#streamForm");
   function updateFab() {
-    const onStreams = !$("#tab-streams").hidden;
     const open = activeForm().classList.contains("is-open");
     $("#fab").setAttribute("aria-expanded", open);
     $("#fabIcon").textContent = open ? "×" : "+";
-    $("#fabLabel").textContent = open ? "Fermer" : onStreams ? "Ajouter un stream" : "Ajouter un clip";
+    $("#fabLabel").textContent = open ? "Fermer" : "Ajouter un stream";
   }
   $("#fab").addEventListener("click", () => {
     document.querySelectorAll(".add").forEach((f) => { if (f !== activeForm()) f.classList.remove("is-open"); });

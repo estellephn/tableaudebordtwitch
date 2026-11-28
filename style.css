@@ -350,3 +350,10 @@ button, .chip, .stage, label.inline { -webkit-tap-highlight-color: transparent; 
 }
 @media (max-width: 360px) { .chips { grid-template-columns: 1fr; } }
 @media (max-width: 640px) and (prefers-reduced-motion: reduce) { .chip:active span, .btn:active, .stage:active, .fab:active { transform: none; } }
+
+/* Un seul écran : plus de barre d'onglets */
+.sync { margin-left: auto; }
+@media (max-width: 640px) {
+  body { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+  .fab { bottom: calc(18px + env(safe-area-inset-bottom)); }
+}
