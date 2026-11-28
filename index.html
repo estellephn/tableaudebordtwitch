@@ -19,6 +19,10 @@
 <body>
   <header class="top">
     <h1 class="sign">Piixelie</h1>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button class="tab is-active" role="tab" aria-selected="true" data-tab="streams">Streams</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="calendar">Calendrier</button>
+    </nav>
     <button class="sync" id="syncBtn" aria-haspopup="dialog">
       <span class="dot" id="syncDot"></span><span id="syncLabel">Connexion</span>
     </button>
@@ -50,6 +54,33 @@
       <div id="streamList" class="list"></div>
     </section>
 
+
+    <!-- CALENDRIER -->
+    <section id="tab-calendar" class="panel" hidden>
+      <div class="cal-head">
+        <button class="cal-nav" id="calPrev" type="button" aria-label="Mois précédent">‹</button>
+        <div class="cal-title">
+          <h2 id="calMonth"></h2>
+          <p class="count" id="calSummary"></p>
+        </div>
+        <button class="cal-nav" id="calNext" type="button" aria-label="Mois suivant">›</button>
+      </div>
+
+      <div class="cal-card">
+        <div class="cal-week" aria-hidden="true"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
+        <div class="cal-grid" id="calGrid"></div>
+        <div class="cal-foot">
+          <span class="legend"><i></i>Jour de stream</span>
+          <button class="btn ghost" id="calToday" type="button">Aujourd'hui</button>
+        </div>
+      </div>
+
+      <h3 class="cal-sub">Streams du mois</h3>
+      <div id="calList" class="list"></div>
+
+      <h3 class="cal-sub" id="calYearTitle"></h3>
+      <div id="calYear" class="year"></div>
+    </section>
   </main>
 
   <!-- Fenêtre de sauvegarde -->

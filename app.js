@@ -93,7 +93,7 @@
       : `<p class="empty">${showArch ? "Aucun stream archivé." : todoOnly ? "Rien à finir, tout est prêt." : "Aucun stream pour l'instant. Ajoute le dernier que tu as réalisé."}</p>`;
   }
 
-  function render() { renderStreams(); }
+  function render() { renderStreams(); renderCalendar(); }
 
   /* ---------- Actions ---------- */
   function toast(msg) {
@@ -151,10 +151,103 @@
   $("#streamTodo").addEventListener("change", renderStreams);
   $("#streamArchived").addEventListener("change", renderStreams);
 
+  /* ---------- Calendrier des streams ---------- */
+  const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  const MONTHS_SHORT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+  const WEEKDAYS_SHORT = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+  const nowCal = new Date();
+  let calY = nowCal.getFullYear();
+  let calM = nowCal.getMonth();
+  let currentTab = "streams";
+  const plural = (n, w) => `${n} ${w}${n > 1 ? "s" : ""}`;
+
+  function renderCalendar() {
+    /* Tous les streams comptent, archivés compris : ils ont bien eu lieu. */
+    const parsed = data.streams
+      .filter((s) => /^\d{4}-\d{2}-\d{2}$/.test(s.date || ""))
+      .map((s) => { const [y, m, d] = s.date.split("-").map(Number); return { s, y, m: m - 1, d }; });
+    const inMonth = parsed.filter((p) => p.y === calY && p.m === calM);
+    const byDay = {};
+    inMonth.forEach((p) => { (byDay[p.d] = byDay[p.d] || []).push(p.s); });
+    const nbDays = Object.keys(byDay).length;
+
+    $("#calMonth").textContent = `${MONTHS[calM].charAt(0).toUpperCase()}${MONTHS[calM].slice(1)} ${calY}`;
+    $("#calSummary").textContent = inMonth.length ? `${plural(inMonth.length, "stream")} sur ${plural(nbDays, "jour")}` : "Aucun stream ce mois-ci";
+
+    /* Grille : semaine qui commence le lundi. */
+    const offset = (new Date(calY, calM, 1).getDay() + 6) % 7;
+    const total = new Date(calY, calM + 1, 0).getDate();
+    const t = new Date();
+    const here = t.getFullYear() === calY && t.getMonth() === calM;
+    let cells = '<span class="cal-cell blank"></span>'.repeat(offset);
+    for (let d = 1; d <= total; d++) {
+      const list = byDay[d];
+      const cls = `cal-cell${list ? " on" : ""}${here && t.getDate() === d ? " today" : ""}`;
+      cells += list
+        ? `<button type="button" class="${cls}" data-day="${d}" aria-label="${d} ${MONTHS[calM]} : ${plural(list.length, "stream")}">${d}${list.length > 1 ? `<i>${list.length}</i>` : ""}</button>`
+        : `<span class="${cls}">${d}</span>`;
+    }
+    $("#calGrid").innerHTML = cells;
+
+    /* Liste des streams du mois, du plus ancien au plus récent. */
+    const items = [...inMonth].sort((a, b) => `${a.s.date}T${a.s.time || ""}`.localeCompare(`${b.s.date}T${b.s.time || ""}`));
+    $("#calList").innerHTML = items.length
+      ? items.map((p) => `<article class="cal-item" data-listday="${p.d}">
+          <div class="cal-badge"><b>${p.d}</b><span>${WEEKDAYS_SHORT[new Date(p.y, p.m, p.d).getDay()]}</span></div>
+          <div><h3>${esc(p.s.title)}</h3>${p.s.time ? `<p class="when">À ${esc(p.s.time.replace(":", "h"))}</p>` : ""}</div>
+        </article>`).join("")
+      : `<p class="empty">Pas de stream en ${MONTHS[calM]} ${calY}.</p>`;
+
+    /* Vue de l'année : jours de stream par mois. */
+    const perMonth = Array(12).fill(0);
+    const seen = new Set();
+    parsed.filter((p) => p.y === calY).forEach((p) => {
+      const k = `${p.m}-${p.d}`;
+      if (!seen.has(k)) { seen.add(k); perMonth[p.m]++; }
+    });
+    const max = Math.max(1, ...perMonth);
+    $("#calYearTitle").textContent = `${calY} : ${plural(seen.size, "jour")} de stream`;
+    $("#calYear").innerHTML = perMonth.map((n, i) =>
+      `<button type="button" class="ybar" data-month="${i}" aria-pressed="${i === calM}" aria-label="${MONTHS[i]} : ${plural(n, "jour")} de stream"><em>${n || ""}</em><span class="col"><i style="height:${n ? Math.max(8, (n / max) * 100) : 0}%"></i></span><small>${MONTHS_SHORT[i]}</small></button>`).join("");
+  }
+
+  function shiftMonth(delta) {
+    calM += delta;
+    if (calM < 0) { calM = 11; calY--; }
+    if (calM > 11) { calM = 0; calY++; }
+    renderCalendar();
+  }
+  $("#calPrev").addEventListener("click", () => shiftMonth(-1));
+  $("#calNext").addEventListener("click", () => shiftMonth(1));
+  $("#calToday").addEventListener("click", () => { const n = new Date(); calY = n.getFullYear(); calM = n.getMonth(); renderCalendar(); });
+  $("#calYear").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-month]");
+    if (b) { calM = Number(b.dataset.month); renderCalendar(); }
+  });
+  /* Toucher un jour allumé fait défiler jusqu'au stream correspondant. */
+  $("#calGrid").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-day]");
+    if (!b) return;
+    const el = document.querySelector(`[data-listday="${b.dataset.day}"]`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.add("flash");
+    setTimeout(() => el.classList.remove("flash"), 1400);
+  });
+
+  document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach((x) => { const on = x === t; x.classList.toggle("is-active", on); x.setAttribute("aria-selected", on); });
+    currentTab = t.dataset.tab;
+    $("#tab-streams").hidden = currentTab !== "streams";
+    $("#tab-calendar").hidden = currentTab !== "calendar";
+    updateFab();
+  }));
+
   /* Téléphone : les formulaires d'ajout sont repliés, le bouton flottant les ouvre. */
   const activeForm = () => $("#streamForm");
   function updateFab() {
     const open = activeForm().classList.contains("is-open");
+    $("#fab").hidden = !user || currentTab !== "streams";
     $("#fab").setAttribute("aria-expanded", open);
     $("#fabIcon").textContent = open ? "×" : "+";
     $("#fabLabel").textContent = open ? "Fermer" : "Ajouter un stream";
